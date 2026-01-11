@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>8D Music Player - Pro</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <style>
+        :root {
+            --primary: #ff0055;
+        }
+
+        body { 
+            font-family: 'Arial', sans-serif; 
+            background: #0f0c29; 
+            background: linear-gradient(to right, #24243e, #302b63, #0f0c29); 
+            color: white; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            /* Sử dụng dvh để tự động thích ứng với thanh địa chỉ Safari */
+            height: 100dvh; 
+            margin: 0; 
+            overflow: hidden;
+        }
+
+        .player-card { 
+            background: rgba(255, 255, 255, 0.1); 
+            backdrop-filter: blur(15px); 
+            -webkit-backdrop-filter: blur(15px); /* Hỗ trợ Safari */
+            padding: 30px; 
+            border-radius: 25px; 
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5); 
+            text-align: center; 
+            width: 85%;
+            max-width: 350px; 
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h2 { margin-bottom: 10px; letter-spacing: 1px; font-size: 1.5rem; }
+        
+        input[type="file"] { 
+            margin: 20px 0; 
+            width: 100%; 
+            font-size: 12px;
+        }
+
+        button { 
+            background: var(--primary); 
+            border: none; 
+            padding: 15px 25px; 
+            color: white; 
+            border-radius: 50px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            width: 100%; 
+            transition: 0.3s;
+            box-shadow: 0 4px 15px rgba(255, 0, 85, 0.3);
+        }
+
+        button:active { transform: scale(0.95); }
+
+        .slider-container { margin: 25px 0; text-align: left; }
+        label { font-size: 14px; color: #ccc; display: block; margin-bottom: 8px; }
+        
+        input[type="range"] { 
+            width: 100%; 
+            cursor: pointer; 
+            accent-color: var(--primary); 
+        }
+
+        #status { margin-top: 15px; font-size: 13px; color: #00ffcc; min-height: 1.2em; }
+
+        /* Hiệu ứng nhấp nháy khi đang phát */
+        .playing { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 0, 85, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(255, 0, 85, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 0, 85, 0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="player-card" id="mainCard">
+    <h2>Phát nhạc 8D</h2>
+    <p style="font-size: 12px; opacity: 0.8;">By HoangHaiw • Trải nghiệm tốt nhất trên Safari</p>
+    
+    <input type="file" id="audioFile" accept=".mp3,audio/*">
+    
+    <div class="slider-container">
+        <label>Tốc độ xoay 8D: <span id="speedVal">0.015</span></label>
+        <input type="range" id="speedSlider" min="0" max="0.1" step="0.005" value="0.015">
+    </div>
+
+    <button id="btnPlay">PHÁT NHẠC</button>
+    <div id="status">Chưa chọn file</div>
+</div>
+
+<audio id="audioSource" crossorigin="anonymous" playsinline></audio>
+
+<script>
+    const audio = document.getElementById('audioSource');
+    const fileInput = document.getElementById('audioFile');
+    const btnPlay = document.getElementById('btnPlay');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedVal = document.getElementById('speedVal');
+    const status = document.getElementById('status');
+    const mainCard = document.getElementById('mainCard');
+
+    let audioCtx, panner, source;
+    let angle = 0;
+    let animationId;
+
+    function initAudio() {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        source = audioCtx.createMediaElementSource(audio);
+        panner = audioCtx.createPanner();
+        panner.panningModel = 'HRTF';
+        source.connect(panner).connect(audioCtx.destination);
+    }
+
+    fileInput.onchange = function() {
+        const file = this.files[0];
+        if (file) {
+            const url = URL.createObjectURL(file);
+            audio.src = url;
+            status.innerText = "Đã tải: " + (file.name.substring(0, 20) + "...");
+        }
+    };
+
+    function animate8D() {
+        const speed = parseFloat(speedSlider.value);
+        const x = Math.sin(angle) * 5;
+        const z = Math.cos(angle) * 5;
+        if (panner) {
+            panner.positionX.value = x;
+            panner.positionZ.value = z;
+        }
+        angle += speed;
+        animationId = requestAnimationFrame(animate8D);
+    }
+
+    // Hàm yêu cầu Toàn màn hình để ẩn thanh tìm kiếm
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(e => {
+                console.log("Safari Mobile cần 'Add to Home Screen' để ẩn hoàn toàn thanh địa chỉ");
+            });
+        }
+    }
+
+    btnPlay.onclick = function() {
+        if (!audio.src) return alert("Bạn chưa chọn file nhạc!");
+        
+        // Kích hoạt Fullscreen khi bấm Play
+        toggleFullScreen();
+
+        if (!audioCtx) initAudio();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        if (audio.paused) {
+            audio.play();
+            btnPlay.innerText = "TẠM DỪNG";
+            mainCard.classList.add('playing');
+            animate8D();
+        } else {
+            audio.pause();
+            btnPlay.innerText = "PHÁT NHẠC";
+            mainCard.classList.remove('playing');
+            cancelAnimationFrame(animationId);
+        }
+    };
+
+    speedSlider.oninput = function() {
+        speedVal.innerText = this.value;
+    };
+</script>
+
+</body>
+</html>
